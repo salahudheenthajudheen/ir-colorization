@@ -1,0 +1,22 @@
+# MVP configuration for IR colorization pipeline
+data:
+  tiles_dir: data/tiles
+  tile_size: 256
+  max_cloud_fraction: 0.3     # discard tiles with more bright-cloud pixels than this
+  val_split: 0.1
+
+train:
+  epochs: 50
+  batch_size: 8
+  lr: 0.0002
+  beta1: 0.5
+  lambda_l1: 100.0            # weight of L1 reconstruction loss vs adversarial loss
+  checkpoint_dir: outputs/checkpoints
+  checkpoint_every: 5         # epochs
+  log_every: 20               # batches
+  use_srcnn: false            # Phase 4: set true to prepend SRCNN super-resolution
+  device: auto                # auto | cpu | cuda | mps
+
+infer:
+  output_dir: outputs
+  ndwi_water_nudge: 0.25      # strength of blue nudge for water pixels (0 disables)

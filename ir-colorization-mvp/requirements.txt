@@ -1,0 +1,9 @@
+rasterio
+opencv-python
+torch
+torchvision
+numpy
+scikit-image
+matplotlib
+pyyaml
+flask

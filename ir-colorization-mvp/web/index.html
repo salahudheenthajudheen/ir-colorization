@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IR Image Colorization — MVP</title>
+<style>
+  :root{color-scheme:light dark}
+  body{font-family:system-ui;max-width:900px;margin:2rem auto;padding:0 1rem}
+  h1{font-size:1.4rem}
+  .row{display:flex;gap:1rem;flex-wrap:wrap;margin-top:1rem}
+  .row[hidden]{display:none}
+  figure{margin:0}
+  .row img{width:256px;max-width:100%;image-rendering:pixelated;border:1px solid #8884;border-radius:6px}
+  figcaption{text-align:center;font-size:.85rem;opacity:.7;margin-top:.3rem}
+  .card{background:#8881;border-radius:10px;padding:1rem;margin-top:1rem}
+  .samples img{width:96px;cursor:pointer;border-radius:6px;border:1px solid #8884}
+  #status{margin-top:.75rem;font-size:.9rem;opacity:.8}
+  button{padding:.35rem .9rem}
+  input[type=url]{width:24rem;max-width:100%}
+</style>
+</head>
+<body>
+<h1>🌡️ IR Image Colorization — MVP demo</h1>
+<p>Upload a single-channel IR tile (256×256 grayscale PNG), or click a sample.
+A Pix2Pix generator colorizes it; an NDWI-based placeholder nudges water toward blue.</p>
+
+<div class="card">
+  <label>API server: <input type="url" id="api" ></label>
+  <form id="form" style="margin-top:.75rem">
+    <input type="file" id="file" accept="image/png,image/jpeg">
+    <button type="submit">Colorize</button>
+  </form>
+  <p class="samples" id="samples">Samples: <em>loading…</em></p>
+  <div id="status"></div>
+</div>
+
+<div class="row" id="result" hidden>
+  <figure><img id="img-in"><figcaption>Input IR</figcaption></figure>
+  <figure><img id="img-out"><figcaption>Colorized output</figcaption></figure>
+</div>
+
+<script src="config.js"></script>
+<script>
+const apiInput = document.getElementById("api");
+apiInput.value = localStorage.getItem("apiBase") || window.API_BASE;
+apiInput.addEventListener("change", () => localStorage.setItem("apiBase", apiInput.value));
+const api = () => apiInput.value.replace(/\/$/, "");
+const status = (msg) => document.getElementById("status").textContent = msg;
+
+async function colorize(formData) {
+  status("Running inference…");
+  try {
+    const r = await fetch(api() + "/api/colorize", { method: "POST", body: formData });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error || r.statusText);
+    document.getElementById("img-in").src = "data:image/png;base64," + j.input;
+    document.getElementById("img-out").src = "data:image/png;base64," + j.output;
+    document.getElementById("result").hidden = false;
+    status("");
+  } catch (e) {
+    status("Error: " + e.message + " — is the API server reachable at " + api() + "?");
+  }
+}
+
+document.getElementById("form").addEventListener("submit", (ev) => {
+  ev.preventDefault();
+  const f = document.getElementById("file").files[0];
+  if (!f) { status("Choose a PNG first."); return; }
+  const fd = new FormData();
+  fd.append("tile", f);
+  colorize(fd);
+});
+
+async function loadSamples() {
+  const el = document.getElementById("samples");
+  try {
+    const r = await fetch(api() + "/api/samples");
+    const { samples } = await r.json();
+    el.innerHTML = "Samples: ";
+    for (const name of samples) {
+      const img = document.createElement("img");
+      img.src = api() + "/static-tile/" + encodeURIComponent(name);
+      img.title = name;
+      img.onclick = () => {
+        const fd = new FormData();
+        fd.append("sample", name);
+        colorize(fd);
+      };
+      el.appendChild(img);
+    }
+  } catch {
+    el.innerHTML = "Samples: <em>unavailable (API offline)</em>";
+  }
+}
+loadSamples();
+apiInput.addEventListener("change", loadSamples);
+</script>
+</body>
+</html>

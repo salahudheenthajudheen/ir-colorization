@@ -1,0 +1,5 @@
+.venv/
+data/raw/*/
+data/tiles/
+outputs/
+__pycache__/
